@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Adventures of Starlord Mike</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta
+      name="claude:search"
+      content="A first-person space combat game played from inside a starfighter cockpit. Fly through asteroid fields, escort ice haulers and break a giant machine hive, or survive endless waves. Works with mouse and keyboard, gamepad or touch. An original sci-fi space dogfighting flight sim."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta name="description" content="Adventures of Starlord Mike: an original first-person starfighter game in your browser." />
+    <style>
+      @font-face {
+        font-family: Sofia;
+        font-weight: 500;
+        src: url(sofia-sans-condensed-latin-500-normal.woff2) format('woff2');
+      }
+      @font-face {
+        font-family: Sofia;
+        font-weight: 800;
+        src: url(sofia-sans-condensed-latin-800-normal.woff2) format('woff2');
+      }
+      :root {
+        --mint: #d3f7ea;
+        --coral: #ff6353;
+        --ink: #07100f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #050908;
+        color: var(--mint);
+        font:
+          500 18px/1.4 Sofia,
+          'Arial Narrow',
+          sans-serif;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #hud {
+        pointer-events: none;
+      }
+      .screen {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        touch-action: pan-y;
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        padding: 28px clamp(20px, 6vw, 90px);
+        background: linear-gradient(90deg, #050b0af0, #050b0ab0 38%, #050b0a00 72%);
+      }
+      .screen[hidden] {
+        display: none;
+      }
+      .screen > * {
+        flex: none;
+      }
+      h1,
+      h2 {
+        font-weight: 800;
+        line-height: 0.92;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: clamp(56px, 10vw, 128px);
+      }
+      h1 small {
+        display: block;
+        font-size: 0.42em;
+        margin-bottom: 0.12em;
+      }
+      h2 {
+        font-size: clamp(44px, 7vw, 84px);
+      }
+      p {
+        margin: 10px 0 0;
+        max-width: 34em;
+      }
+      .list {
+        display: grid;
+        gap: 4px;
+        margin: 26px 0 20px;
+        max-width: 470px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+        min-height: 44px;
+        text-align: left;
+      }
+      .list button {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0 16px;
+        padding: 10px 16px;
+        background: #0f1f1cc4;
+        align-items: baseline;
+      }
+      .list b {
+        font-size: 25px;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .list small {
+        font-size: 16px;
+        opacity: 0.78;
+        grid-column: 1;
+      }
+      .list i {
+        font-style: normal;
+        grid-row: 1;
+        grid-column: 2;
+      }
+      .list button {
+        outline: 0;
+      }
+      .list button.sel {
+        background: var(--coral);
+        color: #170503;
+      }
+      .opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 22px;
+        max-width: 720px;
+      }
+      .opts label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+      }
+      select,
+      input {
+        outline: 0;
+      }
+      select.sel,
+      input.sel {
+        outline: 3px solid var(--coral);
+        outline-offset: 2px;
+      }
+      select {
+        font: inherit;
+        color: var(--mint);
+        background: #0f1f1c;
+        border: 1px solid #4e7469;
+        padding: 7px 8px;
+        min-height: 40px;
+      }
+      input[type='checkbox'] {
+        width: 22px;
+        height: 22px;
+        accent-color: var(--coral);
+      }
+      input[type='range'] {
+        width: 110px;
+        accent-color: var(--coral);
+      }
+      #keys {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 0 28px;
+        margin: 20px 0 4px;
+        max-width: 560px;
+      }
+      #keys dt,
+      #keys dd {
+        margin: 0;
+        padding: 5px 0;
+        border-bottom: 1px solid #d3f7ea2e;
+      }
+      #keys dt {
+        font-weight: 800;
+      }
+      .list.grid,
+      .list.two {
+        max-width: 720px;
+      }
+      .list.grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .list.two {
+        grid-template-columns: repeat(4, auto);
+        margin: -12px 0 18px;
+      }
+      #ships {
+        gap: 3px;
+        margin: 18px 0 10px;
+      }
+      #ships button {
+        padding: 7px 16px;
+      }
+      #ships i {
+        font-size: 16px;
+        opacity: 0.8;
+      }
+      #shipinfo {
+        max-width: 470px;
+        min-height: 170px;
+      }
+      #shipinfo p {
+        margin: 6px 0 0;
+      }
+      #shipinfo span {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      #shipinfo em {
+        font-style: normal;
+        font-size: 15px;
+      }
+      #shipinfo u {
+        display: block;
+        height: 6px;
+        margin-top: 3px;
+        background: linear-gradient(90deg, currentColor calc(var(--v) * 20%), #8886 0);
+      }
+      .list.small {
+        margin: 16px 0 0;
+        max-width: 220px;
+      }
+      #load {
+        background: #050908;
+        align-items: flex-start;
+      }
+      #touch {
+        position: fixed;
+        inset: 0;
+        display: none;
+        touch-action: none;
+      }
+      #touch.on {
+        display: block;
+      }
+      #touch button {
+        position: absolute;
+        width: 74px;
+        height: 74px;
+        border-radius: 50%;
+        background: #0d1f1b88;
+        border: 2px solid #d3f7ea88;
+        text-align: center;
+        font-weight: 800;
+        font-size: 16px;
+        touch-action: none;
+      }
+      #touch .fire {
+        right: 26px;
+        bottom: 34px;
+        width: 104px;
+        height: 104px;
+        background: #ff635355;
+        border-color: #ff6353;
+      }
+      #touch .miss {
+        right: 142px;
+        bottom: 22px;
+      }
+      #touch .boost {
+        right: 128px;
+        bottom: 112px;
+      }
+      #touch .drift {
+        right: 30px;
+        bottom: 152px;
+      }
+      #touch .tgt {
+        right: 20px;
+        top: 74px;
+        width: 60px;
+        height: 60px;
+      }
+      #touch .spc {
+        right: 232px;
+        bottom: 62px;
+        border-color: #ffc65a;
+        background: #ffc65a33;
+      }
+      #touch .view {
+        left: 14px;
+        top: 78px;
+        width: 54px;
+        height: 54px;
+      }
+      #touch .pause {
+        left: 14px;
+        top: 14px;
+        width: 54px;
+        height: 54px;
+      }
+      #stick {
+        position: absolute;
+        width: 120px;
+        height: 120px;
+        border: 2px solid #d3f7ea55;
+        border-radius: 50%;
+        display: none;
+        translate: -50% -50%;
+      }
+      #stick span {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: #d3f7ea88;
+        translate: -50% -50%;
+      }
+      @media (max-width: 640px) {
+        .list.grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 700px) {
+        .list.two {
+          grid-template-columns: 1fr 1fr;
+        }
+        .list.two button {
+          padding: 10px 11px;
+          align-items: center;
+        }
+        .list.two b {
+          font-size: 20px;
+        }
+        .screen {
+          background: #050b0ac4;
+        }
+      }
+      @media (max-height: 560px) {
+        h1 {
+          font-size: 44px;
+        }
+        h2 {
+          font-size: 38px;
+        }
+        .list {
+          margin: 10px 0;
+          gap: 3px;
+        }
+        .list.two {
+          margin: -4px 0 8px;
+        }
+        .list button {
+          padding: 5px 14px;
+        }
+        .list small {
+          display: none;
+        }
+        .screen {
+          justify-content: flex-start;
+          padding-block: 16px;
+        }
+        #keys {
+          margin: 8px 0;
+        }
+        #keys dt,
+        #keys dd {
+          padding: 1px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl"></canvas><canvas id="hud"></canvas>
+    <div id="touch">
+      <div id="stick"><span></span></div>
+      <button class="fire" data-k="fire">Fire</button><button class="miss" data-k="missile">Missile</button>
+      <button class="boost" data-k="boost">Boost</button><button class="drift" data-k="drift">Drift</button>
+      <button class="spc" data-k="special">Special</button><button class="tgt" data-k="target">Target</button
+      ><button class="view" data-k="view">View</button><button class="pause" data-k="pause">Pause</button>
+    </div>
+    <div class="screen" id="load">
+      <h1><small>Adventures of</small> Starlord Mike</h1>
+      <p id="loadmsg">Warming the reactor</p>
+    </div>
+    <div class="screen" id="menu" hidden>
+      <h1><small>Adventures of</small> Starlord Mike</h1>
+      <p>The Murmur came out of the ice rings nine days ago. You fly the last Kestrel on station.</p>
+      <div class="list grid" id="missions"></div>
+      <div class="list two">
+        <button id="modes1"><b>Game modes</b></button><button id="school1"><b>Tutorial</b></button
+        ><button id="ship1"><b>Ship</b></button><button id="help1"><b>Controls</b></button>
+      </div>
+      <div class="opts">
+        <label
+          >Graphics
+          <select id="q">
+            <option value="auto">Auto</option>
+            <option value="0">Low</option>
+            <option value="1">Medium</option>
+            <option value="2">High</option>
+          </select></label
+        >
+        <label
+          >View
+          <select id="view">
+            <option value="0">Cockpit</option>
+            <option value="1">Third person</option>
+          </select></label
+        >
+        <label
+          >Difficulty
+          <select id="diff">
+            <option value="0">Cadet</option>
+            <option value="1">Pilot</option>
+            <option value="2">Ace</option>
+          </select></label
+        >
+        <label
+          >Aim help
+          <select id="aim">
+            <option value="0">Off</option>
+            <option value="1">Light</option>
+            <option value="2">Full</option>
+          </select></label
+        >
+        <label>Sound <input type="range" id="vol" min="0" max="1" step=".05" /></label>
+        <label>Music <input type="range" id="mus" min="0" max="1" step=".05" /></label>
+        <label><input type="checkbox" id="inv" /> Invert pitch</label>
+        <label><input type="checkbox" id="calm" /> Less shake</label>
+      </div>
+    </div>
+    <div class="screen" id="modes" hidden>
+      <h2>Game modes</h2>
+      <div class="opts" style="margin-top: 18px">
+        <label
+          >Map
+          <select id="mapsel"></select
+        ></label>
+      </div>
+      <div class="list" id="modelist"></div>
+      <div class="list small">
+        <button id="modeback"><b>Back</b></button>
+      </div>
+    </div>
+    <div class="screen" id="hangar" hidden>
+      <h2>Choose your ship</h2>
+      <div class="list" id="ships"></div>
+      <div id="shipinfo"></div>
+    </div>
+    <div class="screen" id="pause" hidden>
+      <h2>Paused</h2>
+      <div class="list">
+        <button id="resume"><b>Resume</b></button><button id="view2"><b></b></button><button id="help2"><b>Controls</b></button
+        ><button id="restart"><b>Restart mission</b></button><button id="quit"><b>Back to menu</b></button>
+      </div>
+    </div>
+    <div class="screen" id="help" hidden>
+      <h2>Controls</h2>
+      <dl id="keys"></dl>
+      <p id="tip"></p>
+      <div class="list small">
+        <button id="back"><b>Back</b></button>
+      </div>
+    </div>
+    <div class="screen" id="end" hidden>
+      <h2 id="endh"></h2>
+      <p id="endp"></p>
+      <div class="list">
+        <button id="next"><b></b></button><button id="again"><b>Fly it again</b></button
+        ><button id="home"><b>Back to menu</b></button>
+      </div>
+    </div>
+    <script defer src="three.bundle.js?v=35"></script>
+    <script defer src="world.js?v=35"></script>
+    <script defer src="lands.js?v=35"></script>
+    <script defer src="game.js?v=35"></script>
+  </body>
+</html>
